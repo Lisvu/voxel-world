@@ -1,3 +1,5 @@
+import { createWaypoints } from './WaypointPanel';
+import { spawnPoint } from './waypoints';
 import { createStation, advanceFurnace, stationContents, type Station } from '../../shared/stations';
 import { createStationPanel } from './StationPanel';
 import { armorItems, normalizeEquipment, armorDefense, protectedDamage } from '../../shared/armor';
@@ -163,11 +165,13 @@ function rebuildMap(){
     terrainContext.fillStyle=h<worldData.waterLevel(wx,wz)?'#4eafb9':types[type-1]?.color??'#4eafb9';terrainContext.fillRect(x,z,1,1);
   }
 }
+const waypoints = createWaypoints(preferenceScope, () => body.translation(), events.signal);
 function drawMap(){
   if($('minimap').classList.contains('collapsed'))return;
   const p=body.translation();if(Math.abs(p.x-mapX)>8||Math.abs(p.z-mapZ)>8)rebuildMap();
   const ctx=mapContext, scale=mapCanvas.width/113;ctx.imageSmoothingEnabled=false;ctx.drawImage(terrain,0,0,mapCanvas.width,mapCanvas.height);
-  const sx=(56-mapX)*scale,sz=(56+12-mapZ)*scale;
+  waypoints.draw(ctx, mapX, mapZ, scale);
+  const sx=(56+spawnPoint.x-mapX)*scale,sz=(56+spawnPoint.z-mapZ)*scale;
   if(sx>=0&&sx<mapCanvas.width&&sz>=0&&sz<mapCanvas.height){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(sx-3,sz-3,6,6);}
   ctx.save();ctx.translate((56+p.x-mapX)*scale,(56+p.z-mapZ)*scale);ctx.rotate(-yaw);ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.fillStyle='#fff';ctx.strokeStyle='#182d22';ctx.fill();ctx.stroke();ctx.restore();
 }
@@ -189,7 +193,13 @@ function closePanel(id:string){$<HTMLDialogElement>(id).close();pause();}
 $('open-settings').onclick=()=>openPanel('settings-panel');$('open-materials').onclick=()=>openPanel('materials-panel');
 $('menu-settings').onclick=()=>openPanel('settings-panel');$('menu-materials').onclick=()=>openPanel('materials-panel');
 $('open-help').onclick=()=>openPanel('help-panel');
-for(const id of ['settings-panel','materials-panel','help-panel']){ $(`${id}-close`).onclick=()=>closePanel(id);listen($(id),'cancel',e=>{e.preventDefault();closePanel(id);}); }
+function openPins(){
+  if(!started || dead)return;
+  waypoints.render();
+  openPanel('pins-panel');
+}
+$('menu-pins').onclick=$('open-pins').onclick=openPins;
+for(const id of ['pins-panel','settings-panel','materials-panel','help-panel']){ $(`${id}-close`).onclick=()=>closePanel(id);listen($(id),'cancel',e=>{e.preventDefault();closePanel(id);}); }
 for(const name of ['sensitivity','touchSensitivity','fov','volume','quality','shadows'] as const){listen($(`setting-${name}`),'input',()=>{
   const input=$<HTMLInputElement>(`setting-${name}`);
   settings={...settings,[name]:name==='shadows'?input.checked:name==='quality'?input.value:Number(input.value)} as Settings;
@@ -296,7 +306,9 @@ function damage(amount:number,reason:string){
       if(drops.length<256){drops.push({id:crypto.randomUUID(),position:{x:p.x,y:Math.max(.8,Math.min(95,p.y)),z:p.z},items:result.dropped,durability:{...durability}});inventory=result.inventory;if(!retained)durability={};}
     }else inventory=result.inventory;if(!retained)durability={};
     equipment=normalizeEquipment(equipment,inventory);updateInventory();
+    waypoints.recordDeath();
     $('death-reason').textContent=reason+'。'+(retained?'物品已保留。':'物品留在死亡地点，靠近即可拾取。');
+    $('death-reason').textContent+=' 重生后可跟随路标返回。';
     $<HTMLDialogElement>('death-panel').showModal();
   }else toast(`${reason} · 生命 -${Number(amount.toFixed(2))}`);
   scheduleSave();
@@ -309,7 +321,7 @@ listen($('weather-choice'),'change',()=>{weatherChoice=$<HTMLSelectElement>('wea
 function spawn(){
   setFlying(false);
   underwaterTime=0;$('oxygen-hud').hidden=true;
-  const x=0,z=12,top=worldData.top(x,z);
+  const {x,z}=spawnPoint,top=worldData.top(x,z);
   body.setTranslation({x,y:top+1.5,z},true);body.setNextKinematicTranslation({x,y:top+1.5,z});
   verticalVelocity=0;fallPeak=top+1.5;yaw=-1.05;pitch=-.22;updateColliders(true);physics.step();updateCamera();
 }
@@ -457,6 +469,7 @@ listen(document,'keydown',e=>{
   if(e.code==='KeyH'){e.preventDefault();openPanel('help-panel');return;}
   if(e.code==='KeyE'){e.preventDefault();openPanel('materials-panel');return;}
   if(e.code==='KeyB'){e.preventDefault();pickMaterial();return;}
+  if(e.code==='KeyP'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();openPins();return;}
   if(e.code==='KeyM'){e.preventDefault();$(e.shiftKey?'minimap-expand':'minimap-toggle').click();return;}
   keys.add(e.code);
   if(/^Digit[1-9]$/.test(e.code))quickbar.selectSlot(+e.code.slice(-1)-1);
@@ -557,6 +570,7 @@ function animate(time: number){
 
   for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;p.velocity.y-=9*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.scale.setScalar(Math.max(0,p.life/.6));if(p.life<=0){scene.remove(p.mesh);particles.splice(i,1);}}
   camera.updateMatrixWorld();if(active&&frames%3===0)updateTarget();if(!active){outline.visible=false;preview.visible=false;}
+  if(ready && frames%3===0)waypoints.update(body.translation(),yaw);
   if(ready&&frames%120===0){const p=body.translation();creatures.stream(p.x,p.z);worldData.retain(Math.floor(p.x/16),Math.floor(p.z/16),4);}
   if(ready&&frames%15===0){updateDrops();blockLights.update(body.translation());drawMap();const p=body.translation();$('biome').textContent=biomeNames[worldData.biome(Math.round(p.x),Math.round(p.z))];$('creature-count').textContent=`附近生物 ${creatures.animals.size}`;$('coordinates').textContent=`X ${Math.round(p.x)} / Y ${Math.round(p.y)} / Z ${Math.round(p.z)}`;const compass=['N','NW','W','SW','S','SE','E','NE'];$('compass').textContent=compass[((Math.round(yaw/(Math.PI/4))%8)+8)%8];}
   frames++;renderer.render(scene,camera);
