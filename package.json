@@ -35,6 +35,8 @@
     "test:stations": "npm run build:server && node --experimental-transform-types --test tests/stations.test.mjs tests/station-contracts.test.mjs",
     "test:stations:browser": "node tests/station-panel-browser.mjs && node tests/station-world-browser.mjs",
     "test:placement:browser": "node tests/placement-browser.mjs",
+    "test:waypoints": "node --test tests/waypoints.test.mjs",
+    "test:waypoints:browser": "node tests/waypoints-browser.mjs",
     "test:chest": "npm run build:server && node --test tests/chest.test.mjs",
     "test:chest:browser": "node tests/chest-browser.mjs"
   },

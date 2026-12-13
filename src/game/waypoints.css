@@ -1,0 +1,30 @@
+.minimap #open-pins {
+  width:100%; margin-top:5px; padding:7px 2px; background:#dbe8d4;
+  color:#294e39; font-weight:600; font-size:12px; border-radius:6px;
+}
+#open-pins:hover { background:#c4deba; }
+#pin-guide:not([hidden]) {
+  display:flex; align-items:center; gap:6px; margin-top:5px; padding:6px;
+  background:#223f33; color:#ffdd82; border-radius:6px; font-size:12px; overflow-wrap:anywhere;
+}
+#pin-arrow { flex:none; font:bold 22px/1 monospace; }
+#pin-form {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px;
+  background:#e3ecd9; padding:14px; border-radius:12px;
+}
+#pin-here { grid-column:1/-1; font-size:13px; font-variant-numeric:tabular-nums; }
+#pin-name { min-width:0; padding:9px; border:1px solid #afbea5; border-radius:7px; font-size:16px; }
+#pin-list { list-style:none; padding:0; margin:0; }
+#pin-list li {
+  display:flex; align-items:center; gap:6px; border-bottom:1px solid #d5dfcd;
+  padding:12px 8px; flex-wrap:wrap;
+}
+#pin-list .tracked { background:#fff0bf; border-radius:9px; }
+#pin-list div { flex:1 1 130px; overflow-wrap:anywhere; }
+#pin-list small { display:block; margin-top:4px; color:#50634e; font-variant-numeric:tabular-nums; }
+#pin-list button, #pin-form button {
+  border:0; border-radius:7px; background:#315940; color:white; padding:10px; font-size:13px;
+}
+#pin-list button + button { background:transparent; color:#97432d; }
+#pins-panel button:hover { filter:brightness(1.2); }
+#menu { max-height:90dvh; overflow:auto; }
